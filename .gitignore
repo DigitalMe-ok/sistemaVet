@@ -1,0 +1,12 @@
+vet-backend/node_modules/
+vet-backend/.env
+vet-backend/.env.local
+vet-backend/.env.production
+vet-backend/uploads/
+vet-backend/logs/
+vet-backend/dist/
+vet-backend/.DS_Store
+vet-backend/*.log
+vet-frontend/node_modules/
+vet-frontend/README.md
+vet-frontend/.env.example

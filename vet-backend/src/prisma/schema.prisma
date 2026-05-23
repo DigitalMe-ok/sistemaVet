@@ -1,0 +1,251 @@
+// ============================================================
+// PRISMA SCHEMA - Sistema de Gestión Veterinaria SaaS
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url     ="file:./test.db"
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum Role {
+  ADMIN
+  VETERINARIO
+  RECEPCIONISTA
+}
+
+enum AppointmentStatus {
+  PENDIENTE
+  CONFIRMADO
+  COMPLETADO
+  CANCELADO
+}
+
+enum ReminderType {
+  VACUNA
+  CONTROL
+  TURNO
+  MEDICAMENTO
+  DESPARASITACION
+}
+
+enum ReminderStatus {
+  PENDIENTE
+  ENVIADO
+  COMPLETADO
+  CANCELADO
+}
+
+enum Species {
+  PERRO
+  GATO
+  AVE
+  REPTIL
+  CONEJO
+  HAMSTER
+  OTRO
+}
+
+// ============================================================
+// USER - Usuarios del sistema (staff)
+// ============================================================
+
+model User {
+  id                String    @id @default(uuid())
+  email             String    @unique
+  password          String
+  firstName         String
+  lastName          String
+  phone             String?
+  role              Role      @default(RECEPCIONISTA)
+  avatar            String?
+  isActive          Boolean   @default(true)
+  refreshToken      String?
+  passwordResetToken String?
+  passwordResetExpires DateTime?
+  lastLogin         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Relaciones
+  appointments      Appointment[]
+  medicalRecords    MedicalRecord[]
+
+  @@map("users")
+}
+
+// ============================================================
+// OWNER - Dueños de mascotas
+// ============================================================
+
+model Owner {
+  id        String   @id @default(uuid())
+  firstName String
+  lastName  String
+  email     String?  @unique
+  phone     String
+  address   String?
+  city      String?
+  notes     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relaciones
+  pets      Pet[]
+
+  @@map("owners")
+}
+
+// ============================================================
+// PET - Mascotas
+// ============================================================
+
+model Pet {
+  id            String   @id @default(uuid())
+  name          String
+  species       Species  @default(PERRO)
+  breed         String?
+  birthDate     DateTime?
+  age           Int?
+  weight        Float?
+  photo         String?
+  microchip     String?
+  observations  String?
+  isActive      Boolean  @default(true)
+  ownerId       String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relaciones
+  owner         Owner          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  appointments  Appointment[]
+  medicalRecords MedicalRecord[]
+  reminders     Reminder[]
+
+  @@map("pets")
+}
+
+// ============================================================
+// APPOINTMENT - Turnos
+// ============================================================
+
+model Appointment {
+  id            String            @id @default(uuid())
+  date          DateTime
+  duration      Int               @default(30) // minutos
+  status        AppointmentStatus @default(PENDIENTE)
+  reason        String
+  notes         String?
+  petId         String
+  veterinarianId String
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  // Relaciones
+  pet           Pet  @relation(fields: [petId], references: [id], onDelete: Cascade)
+  veterinarian  User @relation(fields: [veterinarianId], references: [id])
+
+  @@map("appointments")
+}
+
+// ============================================================
+// MEDICAL RECORD - Historial Clínico
+// ============================================================
+
+model MedicalRecord {
+  id            String   @id @default(uuid())
+  date          DateTime @default(now())
+  diagnosis     String?
+  treatment     String?
+  observations  String?
+  weight        Float?
+  temperature   Float?
+  petId         String
+  veterinarianId String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relaciones
+  pet           Pet  @relation(fields: [petId], references: [id], onDelete: Cascade)
+  veterinarian  User @relation(fields: [veterinarianId], references: [id])
+  vaccines      Vaccine[]
+  medications   Medication[]
+
+  @@map("medical_records")
+}
+
+// ============================================================
+// VACCINE - Vacunas
+// ============================================================
+
+model Vaccine {
+  id              String   @id @default(uuid())
+  name            String
+  brand           String?
+  dose            String?
+  applicationDate DateTime
+  nextDueDate     DateTime?
+  lot             String?
+  notes           String?
+  medicalRecordId String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relaciones
+  medicalRecord   MedicalRecord @relation(fields: [medicalRecordId], references: [id], onDelete: Cascade)
+
+  @@map("vaccines")
+}
+
+// ============================================================
+// MEDICATION - Medicamentos
+// ============================================================
+
+model Medication {
+  id              String   @id @default(uuid())
+  name            String
+  dose            String
+  frequency       String
+  duration        String?
+  startDate       DateTime
+  endDate         DateTime?
+  notes           String?
+  medicalRecordId String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relaciones
+  medicalRecord   MedicalRecord @relation(fields: [medicalRecordId], references: [id], onDelete: Cascade)
+
+  @@map("medications")
+}
+
+// ============================================================
+// REMINDER - Recordatorios
+// ============================================================
+
+model Reminder {
+  id          String         @id @default(uuid())
+  type        ReminderType
+  title       String
+  description String?
+  dueDate     DateTime
+  status      ReminderStatus @default(PENDIENTE)
+  sentAt      DateTime?
+  petId       String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  // Relaciones
+  pet         Pet @relation(fields: [petId], references: [id], onDelete: Cascade)
+
+  @@map("reminders")
+}

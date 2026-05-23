@@ -1,0 +1,70 @@
+# ============================================================
+# DOCKER COMPOSE - VetSaaS Full Stack
+# ============================================================
+
+version: '3.9'
+
+services:
+  # ---- PostgreSQL Database ----
+  postgres:
+    image: postgres:16-alpine
+    container_name: vetsaas_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vetsaas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vetsaas_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-vetsaas_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - '5432:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-vetsaas}']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ---- Backend API ----
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    container_name: vetsaas_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vetsaas}:${POSTGRES_PASSWORD:-vetsaas_secret}@postgres:5432/${POSTGRES_DB:-vetsaas_db}?schema=public
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      JWT_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 7d
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+    volumes:
+      - uploads_data:/app/uploads
+      - logs_data:/app/logs
+    ports:
+      - '4000:4000'
+    command: >
+      sh -c "npx prisma migrate deploy --schema=./src/prisma/schema.prisma && node src/index.js"
+
+  # ---- Adminer (DB GUI) - Solo para desarrollo ----
+  adminer:
+    image: adminer:latest
+    container_name: vetsaas_adminer
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    ports:
+      - '8080:8080'
+    profiles:
+      - dev
+
+volumes:
+  postgres_data:
+  uploads_data:
+  logs_data:
